@@ -21,7 +21,7 @@ public class TaiKhoanController {
     public String dangKy(@RequestParam String hoTen, @RequestParam String email, @RequestParam String soDienThoai,
                          @RequestParam String matKhau, @RequestParam String xacNhanMatKhau, Model model) {
         hoTen=hoTen.trim(); email=email.trim().toLowerCase(); soDienThoai=soDienThoai.trim();
-        if (hoTen.length()<2 || !email.matches("^[^\s@]+@[^\s@]+\.[^\s@]+$") || !soDienThoai.matches("[0-9+() .-]{9,20}") || matKhau.length()<8) {
+        if (hoTen.length() < 2 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$") || !soDienThoai.matches("[0-9+() .-]{9,20}") || matKhau.length() < 8) {
             model.addAttribute("loi", "Vui lòng nhập họ tên, email, số điện thoại hợp lệ và mật khẩu ít nhất 8 ký tự."); return "dang-ky";
         }
         if (!matKhau.equals(xacNhanMatKhau)) { model.addAttribute("loi", "Mật khẩu xác nhận chưa khớp."); return "dang-ky"; }

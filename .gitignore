@@ -1,0 +1,8 @@
+
+SweetBakery_Project/data/
+SweetBakery_Project/target/
+SweetBakery_Source.zip
+.env
+.env.*
+*.mv.db
+*.trace.db
