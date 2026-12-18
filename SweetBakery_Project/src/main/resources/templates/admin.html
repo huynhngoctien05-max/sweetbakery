@@ -45,8 +45,8 @@
 <input type="hidden" name="id" th:value="${x.id}"><span th:text="|#${x.id} · ${x.khachHang.hoTen} · ${x.khachHang.soDienThoai} · ${x.diaChiGiaoHang} · ${x.chiTiet} · ${x.trangThai}|"></span><a th:href="@{/tai-khoan/pdf/{id}(id=${x.id})}">PDF</a><select name="next"><option>Đã xác nhận</option><option>Đang giao</option><option>Hoàn thành</option><option>Đã hủy</option></select>
 <button>Lưu</button></form></section>
 <section id="users"><h2>Tài khoản</h2><form method="post" th:action="@{/admin/account}" th:each="x : ${KhachHang}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.hoTen} · ${x.email} · ${x.admin() ? "Admin" : "Khách"}|"></span><button name="action" value="role">Đổi vai trò</button>
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.hoTen} · ${x.email} · ${x.admin() ? 'Admin' : 'Khách'}|"></span><button name="action" value="role">Đổi vai trò</button>
 <button name="action" value="lock"><span th:text="${x.locked == true ? 'Mở khóa' : 'Khóa'}"></span></button></form></section>
 <section id="feedback"><h2>Phản hồi</h2><form method="post" th:action="@{/admin/feedback}" th:each="x : ${Feedback}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.author.email} · ${x.cake == null ? "Liên hệ" : x.cake.ten} · ${x.message}|"></span><button name="action" value="remove">Xóa</button>
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.author.email} · ${x.cake == null ? 'Liên hệ' : x.cake.ten} · ${x.message}|"></span><button name="action" value="remove">Xóa</button>
 <button name="action" value="approve"><span th:text="${x.approved ? 'Ẩn' : 'Duyệt'}"></span></button></form></section></article></main></html>

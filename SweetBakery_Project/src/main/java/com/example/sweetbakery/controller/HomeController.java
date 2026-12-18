@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class HomeController {
-@org.springframework.beans.factory.annotation.Autowired jakarta.persistence.EntityManager db;
+private final jakarta.persistence.EntityManager db;
     private final SanPhamRepository sanPhamRepository;
     private final SanPhamService sanPhamService;
-    public HomeController(SanPhamRepository sanPhamRepository, SanPhamService sanPhamService) {
+    public HomeController(SanPhamRepository sanPhamRepository, SanPhamService sanPhamService,jakarta.persistence.EntityManager db) {this.db=db;
         this.sanPhamRepository = sanPhamRepository;
         this.sanPhamService = sanPhamService;
     }
