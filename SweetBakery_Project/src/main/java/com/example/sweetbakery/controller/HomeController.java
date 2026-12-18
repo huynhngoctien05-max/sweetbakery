@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class HomeController {
+@org.springframework.beans.factory.annotation.Autowired jakarta.persistence.EntityManager db;
     private final SanPhamRepository sanPhamRepository;
     private final SanPhamService sanPhamService;
     public HomeController(SanPhamRepository sanPhamRepository, SanPhamService sanPhamService) {
@@ -35,6 +36,7 @@ public class HomeController {
         SanPham p = sanPhamRepository.findById(id).orElse(null);
         if (p == null || !p.isConHang()) return "redirect:/?khongTimThay=1";
         model.addAttribute("sanPham", p);
+model.addAttribute("reviews",db.createQuery("from Feedback where approved=true and cake=:p",com.example.sweetbakery.model.Feedback.class).setParameter("p",p).getResultList());
         model.addAttribute("lienQuan", sanPhamService.lienQuan(p));
         return "product-detail";
     }

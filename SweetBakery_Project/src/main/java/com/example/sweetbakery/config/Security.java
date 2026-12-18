@@ -18,6 +18,7 @@ import jakarta.servlet.http.*;
 @Configuration @RequiredArgsConstructor
 public class Security implements WebMvcConfigurer {
 final KhachHangRepository users;
+public void addResourceHandlers(ResourceHandlerRegistry registry){registry.addResourceHandler("/uploads/**").addResourceLocations(java.nio.file.Path.of("data/uploads").toAbsolutePath().toUri().toString().replaceAll("/?$","/"));}
 @Bean UserDetailsService details(){return email->{
 var u=users.findByEmailIgnoreCase(email.trim()).orElseThrow(()->new UsernameNotFoundException("Email"));
 return User.withUsername(u.getEmail()).password(u.getMatKhau()).roles(u.admin()?"ADMIN":"USER").accountLocked(Boolean.TRUE.equals(u.locked)).build();};}
