@@ -60,6 +60,14 @@ class FlowTest extends IsolatedDatabase {
 
   @Test
   void pages() throws Exception {
+    mvc.perform(get("/thanh-toan")).andExpect(redirectedUrl("/dang-nhap"));
+    mvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/"))
+        .andExpect(
+            request()
+                .sessionAttribute(
+                    "org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository.CSRF_TOKEN",
+                    org.hamcrest.Matchers.notNullValue()));
     for (String path :
         List.of(
             "/",
@@ -101,7 +109,8 @@ class FlowTest extends IsolatedDatabase {
             .getContentAsByteArray();
     try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
       assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc))
-          .contains("Ngọc Tiên", "HÓA ĐƠN");
+          .contains("Ngọc Tiên", "HÓA ĐƠN", "Lô T2", "Lô T0", "HSD")
+          .doesNotContain("Lô T1");
     }
     mvc.perform(get(url).with(user(create(false).getEmail()))).andExpect(status().isForbidden());
     stock.status(d.getId(), "Đã hủy", "test");
@@ -641,5 +650,89 @@ class FlowTest extends IsolatedDatabase {
           new java.io.ByteArrayInputStream(
               message.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
+  }
+
+  @Test
+  void rejectExpiredTokenAndInvalidatePasswordSessions() throws Exception {
+    var session = new org.springframework.mock.web.MockHttpSession();
+    var u = user(customer.getEmail());
+    customer.resetHash = encoder.encode("expired");
+    customer.deadline = LocalDateTime.now().minusMinutes(1);
+    users.save(customer);
+    mvc.perform(
+            post("/reset")
+                .with(csrf())
+                .param("email", customer.getEmail())
+                .param("token", "expired")
+                .param("password", "ChangedTest123"))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            post("/tai-khoan")
+                .with(u)
+                .session(session)
+                .with(csrf())
+                .param("name", "Khách")
+                .param("phone", "0912345678")
+                .param("current", "TestOnly123")
+                .param("password", "UniqueTest123"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/tai-khoan").with(u).session(session)).andExpect(redirectedUrl("/dang-nhap"));
+    assertThat(session.isInvalid()).isTrue();
+    assertThat(
+            encoder.matches(
+                "UniqueTest123", users.findById(customer.getId()).orElseThrow().getMatKhau()))
+        .isTrue();
+  }
+
+  @Test
+  void afterDispatchReturnAndReferencedData() throws Exception {
+    long p = cakes.findAll().get(10).getId();
+    stock.receive(p, partner, "SHIP", today, today.plusDays(1), 4, 100, "test");
+    var order = stock.checkout(customer.getId(), Map.of(p, 2), "Đường Hoa");
+    var a = user(admin.getEmail()).roles("ADMIN");
+    mvc.perform(
+            post("/admin/partner")
+                .with(a)
+                .with(csrf())
+                .param("id", "" + partner)
+                .param("name", "NCC")
+                .param("remove", "true"))
+        .andExpect(status().isBadRequest());
+    long category =
+        sql.queryForObject(
+            "select id from category where name=?",
+            Long.class,
+            cakes.findById(p).orElseThrow().getDanhMuc());
+    mvc.perform(delete("/api/categories/" + category).with(a).with(csrf()))
+        .andExpect(status().isConflict());
+    mvc.perform(get("/tai-khoan/pdf/" + order.getId()).with(a)).andExpect(status().isOk());
+    for (String next : List.of("Đã xác nhận", "Đang giao", "Đã hủy")) {
+      mvc.perform(
+              post("/admin/order")
+                  .with(a)
+                  .with(csrf())
+                  .param("id", "" + order.getId())
+                  .param("next", next))
+          .andExpect(redirectedUrl("/admin"));
+    }
+    assertThat(qty("SHIP")).isEqualTo(2);
+    mvc.perform(get("/admin").with(a))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Tiêu hủy")));
+  }
+
+  @Test
+  void rollbackAcrossProductsAndRejectOversell() {
+    long p = cakes.findAll().get(11).getId(), other = cakes.findAll().get(12).getId();
+    stock.receive(p, partner, "ROLLBACK", today, today, 2, 100, "test");
+    assertThatThrownBy(() -> stock.checkout(customer.getId(), Map.of(p, 1, other, 1), "Đường Hoa"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(qty("ROLLBACK")).isEqualTo(2);
+    assertThat(
+            sql.queryForObject(
+                "select count(*) from don_hang where khach_hang_id=?",
+                Integer.class,
+                customer.getId()))
+        .isZero();
   }
 }

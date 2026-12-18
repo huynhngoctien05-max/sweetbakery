@@ -58,13 +58,14 @@ public class Security implements WebMvcConfigurer {
                     .permitAll())
         .exceptionHandling(
             errors ->
-                errors.defaultAuthenticationEntryPointFor(
+                errors.authenticationEntryPoint(
                     (req, res, e) -> {
-                      res.setStatus(401);
-                      res.setContentType("application/json");
-                      res.getWriter().write("{\"error\":\"Unauthorized\"}");
-                    },
-                    req -> req.getRequestURI().startsWith(req.getContextPath() + "/api/")))
+                      if (req.getRequestURI().startsWith(req.getContextPath() + "/api/")) {
+                        res.setStatus(401);
+                        res.setContentType("application/json");
+                        res.getWriter().write("{\"error\":\"Unauthorized\"}");
+                      } else res.sendRedirect(req.getContextPath() + "/dang-nhap");
+                    }))
         .formLogin(
             f ->
                 f.loginPage("/dang-nhap")
@@ -89,6 +90,12 @@ public class Security implements WebMvcConfigurer {
               public boolean preHandle(
                   HttpServletRequest req, HttpServletResponse res, Object handler)
                   throws Exception {
+                // A long catalog can flush the response before the first POST form.
+                // Resolve Spring's deferred CSRF token while a session can still be created.
+                if (handler instanceof org.springframework.web.method.HandlerMethod
+                    && req.getAttribute("_csrf")
+                        instanceof org.springframework.security.web.csrf.CsrfToken token)
+                  token.getToken();
                 if (req.getUserPrincipal() == null) return true;
                 var u = users.findByEmailIgnoreCase(req.getRemoteUser()).orElseThrow();
                 var s = req.getSession();

@@ -38,16 +38,34 @@ public class Invoice {
         var stream = getClass().getResourceAsStream("/DejaVuSans.ttf")) {
       var font = PDType0Font.load(doc, stream);
       var rows = new ArrayList<String>();
-      for (String field :
-          List.of(
-              "SweetBakery   /   HÓA ĐƠN #" + id,
-              d.getNgayDat() + " · " + d.getTrangThai(),
-              d.getKhachHang().getHoTen(),
-              d.getDiaChiGiaoHang(),
-              "",
-              d.getChiTiet(),
-              "",
-              "Tổng cộng: " + d.getTongTien() + " VND")) {
+      var fields = new ArrayList<String>();
+      fields.add("SweetBakery   /   HÓA ĐƠN #" + id);
+      fields.add(
+          d.getNgayDat().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+              + " · "
+              + d.getTrangThai());
+      fields.add("Người nhận: " + d.getKhachHang().getHoTen());
+      fields.add("Địa chỉ: " + d.getDiaChiGiaoHang());
+      fields.add("");
+      var currency = java.text.NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
+      if (d.lines.isEmpty()) fields.add(d.getChiTiet());
+      else
+        for (var line : d.lines) {
+          fields.add(
+              line.title
+                  + " · "
+                  + line.qty
+                  + " × "
+                  + currency.format(line.price)
+                  + " = "
+                  + currency.format(line.price.multiply(java.math.BigDecimal.valueOf(line.qty)))
+                  + " ₫");
+          fields.add(
+              "Lô " + line.lot.code + "   NSX " + line.lot.made + "   HSD " + line.lot.expiry);
+        }
+      fields.add("");
+      fields.add("Tổng cộng: " + currency.format(d.getTongTien()) + " ₫");
+      for (String field : fields) {
         var row = new StringBuilder();
         float width = 0;
         for (int cp : field.codePoints().toArray()) {
