@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "SweetBakery Admin",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login form",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/dang-nhap",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('csrf',pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/)[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/dang-nhap",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "email",
+              "value": "{{email}}"
+            },
+            {
+              "key": "matKhau",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "CSRF",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/categories/csrf",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('csrf',pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/categories",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Create",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/categories",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Bánh thử {{$timestamp}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('id',pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Detail",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/categories/{{id}}",
+        "header": []
+      },
+      "event": []
+    },
+    {
+      "name": "Update",
+      "request": {
+        "method": "PUT",
+        "url": "{{base}}/api/categories/{{id}}",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Bánh mới {{id}}\"}"
+        }
+      },
+      "event": []
+    },
+    {
+      "name": "Delete",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base}}/api/categories/{{id}}",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
+      },
+      "event": []
+    }
+  ]
+}

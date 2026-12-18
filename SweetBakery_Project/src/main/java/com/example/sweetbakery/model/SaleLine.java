@@ -1,12 +1,22 @@
 package com.example.sweetbakery.model;
-import com.example.sweetbakery.model.*;
+
 import com.example.sweetbakery.repository.*;
 import com.example.sweetbakery.service.*;
-import java.util.*;
-import java.time.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
-import org.springframework.transaction.annotation.Transactional;
+import java.time.*;
+import java.util.*;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.ui.Model;
-import lombok.RequiredArgsConstructor;
-import jakarta.persistence.*; @Entity public class SaleLine{@Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id; @ManyToOne public DonHang purchase; @ManyToOne public Lot lot; public int qty;public BigDecimal price; public String title;}
+
+@Entity
+public class SaleLine {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  public Long id;
+
+  @ManyToOne public DonHang purchase;
+  @ManyToOne public Lot lot;
+  public int qty;
+  public BigDecimal price;
+  public String title;
+}
