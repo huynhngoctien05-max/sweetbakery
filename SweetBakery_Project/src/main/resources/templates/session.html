@@ -1,0 +1,3 @@
+<div th:fragment="links" th:if="${session.khachHangId != null}">
+<a href="/tai-khoan">Hồ sơ</a> <a th:if="${session.admin}" href="/admin">Quản trị</a>
+<form style="display:inline" method="post" th:action="@{/dang-xuat}"><button class="text-link">Đăng xuất</button></form></div>

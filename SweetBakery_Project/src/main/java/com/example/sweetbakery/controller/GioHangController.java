@@ -21,9 +21,9 @@ public class GioHangController {
     public GioHangController(SanPhamRepository s, KhachHangRepository k, DonHangRepository d) { sanPhamRepository=s; khachHangRepository=k; donHangRepository=d; }
 
     @SuppressWarnings("unchecked") private Map<Long,Integer> cart(HttpSession session) {
-        Object saved=session.getAttribute("gioHang");
+        Object saved=session.getAttribute("gioHang:"+session.getAttribute("khachHangId"));
         if (saved instanceof Map<?,?>) return (Map<Long,Integer>) saved;
-        Map<Long,Integer> map=new LinkedHashMap<>(); session.setAttribute("gioHang",map); return map;
+        Map<Long,Integer> map=new LinkedHashMap<>(); session.setAttribute("gioHang:"+session.getAttribute("khachHangId"),map); return map;
     }
     @PostMapping("/gio-hang/them/{id}") public String them(@PathVariable Long id, @RequestParam(defaultValue="1") int soLuong, HttpSession session) {
         if (sanPhamRepository.existsById(id)) { Map<Long,Integer> c=cart(session); c.put(id, Math.min(99, c.getOrDefault(id,0)+Math.max(1,Math.min(soLuong,20)))); }
