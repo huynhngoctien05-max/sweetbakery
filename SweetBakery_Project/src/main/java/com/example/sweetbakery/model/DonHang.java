@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "don_hang")
 public class DonHang {
+@OneToMany(mappedBy="purchase",cascade=CascadeType.ALL,orphanRemoval=true) public java.util.List<SaleLine> lines=new java.util.ArrayList<>();public LocalDateTime completed;public void setTrangThai(String s){trangThai=s;}
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @ManyToOne(optional = false, fetch = FetchType.LAZY) @JoinColumn(name = "khach_hang_id") private KhachHang khachHang;
     @Column(nullable = false, precision = 12, scale = 0) private BigDecimal tongTien;

@@ -14,11 +14,12 @@ import java.math.BigDecimal;
 import java.util.*;
 
 @Controller
+@lombok.RequiredArgsConstructor
 public class GioHangController {
     private final SanPhamRepository sanPhamRepository;
     private final KhachHangRepository khachHangRepository;
     private final DonHangRepository donHangRepository;
-    public GioHangController(SanPhamRepository s, KhachHangRepository k, DonHangRepository d) { sanPhamRepository=s; khachHangRepository=k; donHangRepository=d; }
+    private final com.example.sweetbakery.service.Stock stock; private final com.example.sweetbakery.service.Mailer mail;
 
     @SuppressWarnings("unchecked") private Map<Long,Integer> cart(HttpSession session) {
         Object saved=session.getAttribute("gioHang:"+session.getAttribute("khachHangId"));
@@ -50,11 +51,7 @@ public class GioHangController {
         Map<Long,Integer> c=cart(session); if(c.isEmpty()) return "redirect:/gio-hang";
         if(diaChi==null || diaChi.trim().length()<8 || diaChi.trim().length()>250) { populateCart(session,model); model.addAttribute("loi","Vui lòng nhập địa chỉ giao hàng từ 8 đến 250 ký tự."); return "thanh-toan"; }
         KhachHang user=khachHangRepository.findById((Long)userId).orElse(null); if(user==null)return "redirect:/dang-nhap";
-        BigDecimal total=BigDecimal.ZERO; StringBuilder details=new StringBuilder();
-        for(var e:c.entrySet()) { SanPham p=sanPhamRepository.findById(e.getKey()).orElse(null); if(p==null)continue; BigDecimal sub=p.getGia().multiply(BigDecimal.valueOf(e.getValue())); total=total.add(sub); if(details.length()>0)details.append("; "); details.append(p.getTen()).append(" x ").append(e.getValue()).append(" = ").append(sub.toPlainString()).append(" VND"); }
-        if(total.compareTo(BigDecimal.ZERO)<=0)return "redirect:/gio-hang";
-        DonHang order=new DonHang(); order.setKhachHang(user); order.setTongTien(total); order.setChiTiet(details.toString()); order.setDiaChiGiaoHang(diaChi.trim()); DonHang saved=donHangRepository.save(order);
-        c.clear(); session.setAttribute("donHangVuaDat",saved.getId()); return "redirect:/don-hang-thanh-cong";
+        synchronized(c){if(c.isEmpty())return "redirect:/gio-hang";try{var saved=stock.checkout(user.getId(),new TreeMap<>(c),diaChi.trim());c.clear();session.setAttribute("donHangVuaDat",saved.getId());session.setAttribute("mailStatus",mail.send(user.getEmail(),"Đơn #"+saved.getId()+" "+saved.getChiTiet()));return "redirect:/don-hang-thanh-cong";}catch(IllegalArgumentException ex){populateCart(session,model);model.addAttribute("loi",ex.getMessage());return "thanh-toan";}}
     }
     @GetMapping("/don-hang-thanh-cong") public String thanhCong(HttpSession session, Model model) { model.addAttribute("maDonHang",session.getAttribute("donHangVuaDat")); return "don-hang-thanh-cong"; }
 }

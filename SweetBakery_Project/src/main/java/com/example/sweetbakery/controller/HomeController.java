@@ -33,7 +33,7 @@ public class HomeController {
     @GetMapping("/san-pham/{id}")
     public String chiTiet(@PathVariable Long id, Model model) {
         SanPham p = sanPhamRepository.findById(id).orElse(null);
-        if (p == null) return "redirect:/?khongTimThay=1";
+        if (p == null || !p.isConHang()) return "redirect:/?khongTimThay=1";
         model.addAttribute("sanPham", p);
         model.addAttribute("lienQuan", sanPhamService.lienQuan(p));
         return "product-detail";
