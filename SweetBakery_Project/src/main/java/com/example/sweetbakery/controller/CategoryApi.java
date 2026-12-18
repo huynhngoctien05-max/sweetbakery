@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/categories")
 @RequiredArgsConstructor
 public class CategoryApi {
+  @ExceptionHandler({IllegalArgumentException.class,org.springframework.dao.DataIntegrityViolationException.class})
+  ResponseEntity<Map<String,String>> conflict(){return ResponseEntity.status(409).body(Map.of("error","Kiểm tra tên trùng hoặc danh mục đang sử dụng."));}
+
   final Categories categories;
   final jakarta.persistence.EntityManager db;
 

@@ -150,6 +150,7 @@ public class Reports {
     var end = today.plusDays(1);
     long available = 0, expiring = 0, received = 0, damaged = 0;
     for (var l : db.createQuery("from Lot", Lot.class).getResultList()) {
+      if(!l.cake.isConHang())continue;
       available += l.available();
       if (!l.expiry.isAfter(today.plusDays(days))) expiring += l.available();
     }
