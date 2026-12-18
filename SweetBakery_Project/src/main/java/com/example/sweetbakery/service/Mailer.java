@@ -23,7 +23,7 @@ public class Mailer {
     if (client == null) return "Chưa cấu hình SMTP.";
     var msg = new SimpleMailMessage();
     msg.setTo(email);
-    msg.setFrom(System.getenv("MAIL_FROM"));
+    String from=System.getenv("MAIL_FROM"); if(from!=null&&!from.isBlank())msg.setFrom(from);
     msg.setSubject("SweetBakery");
     msg.setText(body);
     try {

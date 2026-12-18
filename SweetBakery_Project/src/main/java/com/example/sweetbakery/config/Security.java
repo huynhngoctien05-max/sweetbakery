@@ -102,6 +102,7 @@ public class Security implements WebMvcConfigurer {
   }
 
   @Bean
+  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="bakery.bootstrap",matchIfMissing=true)
   org.springframework.boot.CommandLineRunner bootstrap(
       org.springframework.security.crypto.password.PasswordEncoder encoder) {
     return args -> {
@@ -109,6 +110,7 @@ public class Security implements WebMvcConfigurer {
       if (email != null
           && pass != null
           && pass.length() >= 12
+          && !email.isBlank() && !pass.isBlank() && pass.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72
           && !users.existsByEmailIgnoreCase(email)) {
         var u = new KhachHang();
         u.setEmail(email);

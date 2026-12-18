@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-class FlowTest {
+class FlowTest extends IsolatedDatabase {
   @Autowired MockMvc mvc;
   @Autowired Stock stock;
   @Autowired KhachHangRepository users;

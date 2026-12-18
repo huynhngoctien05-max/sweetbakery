@@ -11,7 +11,7 @@ import org.springframework.data.domain.Sort;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
-class SanPhamRepositoryTest {
+class SanPhamRepositoryTest extends IsolatedDatabase {
     @Autowired SanPhamRepository repository;
 
     @Test
