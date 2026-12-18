@@ -18,13 +18,14 @@ import jakarta.servlet.http.*;
 @Configuration @RequiredArgsConstructor
 public class Security implements WebMvcConfigurer {
 final KhachHangRepository users;
+final com.example.sweetbakery.service.Carts carts;
 public void addResourceHandlers(ResourceHandlerRegistry registry){registry.addResourceHandler("/uploads/**").addResourceLocations(java.nio.file.Path.of("data/uploads").toAbsolutePath().toUri().toString().replaceAll("/?$","/"));}
 @Bean UserDetailsService details(){return email->{
 var u=users.findByEmailIgnoreCase(email.trim()).orElseThrow(()->new UsernameNotFoundException("Email"));
 return User.withUsername(u.getEmail()).password(u.getMatKhau()).roles(u.admin()?"ADMIN":"USER").accountLocked(Boolean.TRUE.equals(u.locked)).build();};}
 @Bean SecurityFilterChain chain(HttpSecurity h)throws Exception{
 return h.authorizeHttpRequests(a->a.requestMatchers("/admin","/admin/**","/api/**").hasRole("ADMIN").requestMatchers("/tai-khoan/**","/thanh-toan","/don-hang-thanh-cong").authenticated().anyRequest().permitAll())
-.formLogin(f->f.loginPage("/dang-nhap").usernameParameter("email").passwordParameter("matKhau").successHandler((req,res,auth)->{var s=req.getSession();var guest=s.getAttribute("gioHang:null");if(guest!=null){s.setAttribute("gioHang:"+users.findByEmailIgnoreCase(auth.getName()).orElseThrow().getId(),guest);s.removeAttribute("gioHang:null");}res.sendRedirect("/");}))
+.formLogin(f->f.loginPage("/dang-nhap").usernameParameter("email").passwordParameter("matKhau").successHandler((req,res,auth)->{var s=req.getSession();s.removeAttribute("khachHangId");s.removeAttribute("donHangVuaDat");carts.merge(s,users.findByEmailIgnoreCase(auth.getName()).orElseThrow().getId());res.sendRedirect("/");}))
 .logout(l->l.logoutUrl("/dang-xuat").logoutSuccessUrl("/")).build();}
 public void addInterceptors(InterceptorRegistry r){
 r.addInterceptor(new org.springframework.web.servlet.HandlerInterceptor(){

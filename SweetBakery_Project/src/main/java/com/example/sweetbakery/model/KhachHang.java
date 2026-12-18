@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "khach_hang", uniqueConstraints = @UniqueConstraint(columnNames = "email"))
 public class KhachHang {
+@ElementCollection @CollectionTable(name="cart_item",joinColumns=@JoinColumn(name="customer_id")) @MapKeyColumn(name="cake_id") @Column(name="quantity") public java.util.Map<Long,Integer> basket=new java.util.HashMap<>();
 public Boolean manager,locked;public String resetHash,revision;public LocalDateTime deadline;public java.time.LocalDate birthday;public boolean admin(){return Boolean.TRUE.equals(manager);}
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(nullable = false, length = 100) private String hoTen;

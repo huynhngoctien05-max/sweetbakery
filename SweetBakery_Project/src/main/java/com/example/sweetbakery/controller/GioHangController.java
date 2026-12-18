@@ -18,40 +18,32 @@ import java.util.*;
 public class GioHangController {
     private final SanPhamRepository sanPhamRepository;
     private final KhachHangRepository khachHangRepository;
-    private final DonHangRepository donHangRepository;
-    private final com.example.sweetbakery.service.Stock stock; private final com.example.sweetbakery.service.Mailer mail;
-
-    @SuppressWarnings("unchecked") private Map<Long,Integer> cart(HttpSession session) {
-        Object saved=session.getAttribute("gioHang:"+session.getAttribute("khachHangId"));
-        if (saved instanceof Map<?,?>) return (Map<Long,Integer>) saved;
-        Map<Long,Integer> map=new LinkedHashMap<>(); session.setAttribute("gioHang:"+session.getAttribute("khachHangId"),map); return map;
-    }
+private final com.example.sweetbakery.service.Carts carts; private final com.example.sweetbakery.service.Mailer mail;
     @PostMapping("/gio-hang/them/{id}") public String them(@PathVariable Long id, @RequestParam(defaultValue="1") int soLuong, HttpSession session) {
-        if (sanPhamRepository.existsById(id)) { Map<Long,Integer> c=cart(session); c.put(id, Math.min(99, c.getOrDefault(id,0)+Math.max(1,Math.min(soLuong,20)))); }
+        if(sanPhamRepository.findById(id).filter(SanPham::isConHang).isPresent())carts.edit(session,c->c.put(id, Math.min(99, c.getOrDefault(id,0)+Math.max(1,Math.min(soLuong,20)))));
         return "redirect:/gio-hang";
     }
     @GetMapping("/gio-hang") public String xemGioHang(HttpSession session, Model model) { populateCart(session,model); return "gio-hang"; }
     @PostMapping("/gio-hang/cap-nhat") public String capNhat(@RequestParam Map<String,String> params, HttpSession session) {
-        Map<Long,Integer> c=cart(session);
-        for (Long id : new ArrayList<>(c.keySet())) { try { int q=Integer.parseInt(params.getOrDefault("soLuong_"+id,"1")); if(q<=0)c.remove(id); else c.put(id,Math.min(q,99)); } catch(Exception ignored){} }
+        carts.edit(session,c->{for (Long id : new ArrayList<>(c.keySet())) { try { int q=Integer.parseInt(params.getOrDefault("soLuong_"+id,"1")); if(q<=0)c.remove(id); else c.put(id,Math.min(q,99)); } catch(NumberFormatException ignored){} }});
         return "redirect:/gio-hang";
     }
-    @PostMapping("/gio-hang/xoa/{id}") public String xoa(@PathVariable Long id, HttpSession session) { cart(session).remove(id); return "redirect:/gio-hang"; }
+    @PostMapping("/gio-hang/xoa/{id}") public String xoa(@PathVariable Long id, HttpSession session) { carts.edit(session,c->c.remove(id)); return "redirect:/gio-hang"; }
     private void populateCart(HttpSession session, Model model) {
-        Map<Long,Integer> c=cart(session); List<Map<String,Object>> items=new ArrayList<>(); BigDecimal total=BigDecimal.ZERO;
+        Map<Long,Integer> c=carts.read(session); List<Map<String,Object>> items=new ArrayList<>(); BigDecimal total=BigDecimal.ZERO;
         for (var e:c.entrySet()) { Optional<SanPham> op=sanPhamRepository.findById(e.getKey()); if(op.isEmpty())continue; SanPham p=op.get(); int q=e.getValue(); BigDecimal subtotal=p.getGia().multiply(BigDecimal.valueOf(q)); total=total.add(subtotal); Map<String,Object> row=new HashMap<>(); row.put("sanPham",p); row.put("soLuong",q); row.put("thanhTien",subtotal); items.add(row); }
         model.addAttribute("items",items); model.addAttribute("tongTien",total);
     }
     @GetMapping("/thanh-toan") public String trangThanhToan(HttpSession session, Model model) {
         if (!(session.getAttribute("khachHangId") instanceof Long)) return "redirect:/dang-nhap";
-        populateCart(session,model); if (cart(session).isEmpty()) return "redirect:/gio-hang"; return "thanh-toan";
+        populateCart(session,model); if (carts.read(session).isEmpty()) return "redirect:/gio-hang"; return "thanh-toan";
     }
     @PostMapping("/thanh-toan") public String datHang(@RequestParam String diaChi, HttpSession session, Model model) {
         Object userId=session.getAttribute("khachHangId"); if (!(userId instanceof Long)) return "redirect:/dang-nhap";
-        Map<Long,Integer> c=cart(session); if(c.isEmpty()) return "redirect:/gio-hang";
+        Map<Long,Integer> c=carts.read(session); if(c.isEmpty()) return "redirect:/gio-hang";
         if(diaChi==null || diaChi.trim().length()<8 || diaChi.trim().length()>250) { populateCart(session,model); model.addAttribute("loi","Vui lòng nhập địa chỉ giao hàng từ 8 đến 250 ký tự."); return "thanh-toan"; }
         KhachHang user=khachHangRepository.findById((Long)userId).orElse(null); if(user==null)return "redirect:/dang-nhap";
-        synchronized(c){if(c.isEmpty())return "redirect:/gio-hang";try{var saved=stock.checkout(user.getId(),new TreeMap<>(c),diaChi.trim());c.clear();session.setAttribute("donHangVuaDat",saved.getId());session.setAttribute("mailStatus",mail.send(user.getEmail(),"Đơn #"+saved.getId()+" "+saved.getChiTiet()));return "redirect:/don-hang-thanh-cong";}catch(IllegalArgumentException ex){populateCart(session,model);model.addAttribute("loi",ex.getMessage());return "thanh-toan";}}
+        try{var saved=carts.submit(user.getId(),diaChi.trim());session.setAttribute("donHangVuaDat",saved.getId());session.setAttribute("mailStatus",mail.send(user.getEmail(),"Đơn #"+saved.getId()+" "+saved.getChiTiet()));return "redirect:/don-hang-thanh-cong";}catch(IllegalArgumentException ex){populateCart(session,model);model.addAttribute("loi",ex.getMessage());return "thanh-toan";}
     }
     @GetMapping("/don-hang-thanh-cong") public String thanhCong(HttpSession session, Model model) { model.addAttribute("maDonHang",session.getAttribute("donHangVuaDat")); return "don-hang-thanh-cong"; }
 }
