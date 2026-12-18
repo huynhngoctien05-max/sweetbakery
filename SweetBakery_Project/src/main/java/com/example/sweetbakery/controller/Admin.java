@@ -27,7 +27,7 @@ m.addAttribute("orders",db.createQuery("select d from DonHang d join fetch d.kha
 @PostMapping("/admin/category") String category(@RequestParam(required=false) Long id,@RequestParam String name,@RequestParam(defaultValue="false") boolean remove,RedirectAttributes f){if(remove)categories.delete(id);else categories.save(id,name);return done(f);}
 @PostMapping("/admin/partner") @Transactional String partner(@RequestParam(required=false) Long id,@RequestParam String name,@RequestParam(defaultValue="false") boolean remove,RedirectAttributes f){
 if(name.isBlank()||name.length()>120)throw new IllegalArgumentException("Tên không hợp lệ");
-var p=id==null?new Partner():stock.lock(Partner.class,id);if(remove)db.remove(p);else{p.name=name.trim();db.persist(p);}return done(f);}
+var p=id==null?new Partner():stock.lock(Partner.class,id);if(remove){if(!db.createQuery("from Lot where supplier=:p").setParameter("p",p).setMaxResults(1).getResultList().isEmpty())throw new IllegalArgumentException("Nhà cung cấp đang được sử dụng");db.remove(p);}else{p.name=name.trim();db.persist(p);}return done(f);}
 @PostMapping("/admin/account") @Transactional String account(@RequestParam long id,@RequestParam String action,Principal principal,RedirectAttributes f){
 var u=stock.lock(KhachHang.class,id);if(u.getEmail().equalsIgnoreCase(principal.getName()))throw new IllegalArgumentException("Không thể tự đổi quyền");
 if(action.equals("role"))u.manager=!u.admin();else u.locked=!Boolean.TRUE.equals(u.locked);u.revision=UUID.randomUUID().toString();return done(f);}

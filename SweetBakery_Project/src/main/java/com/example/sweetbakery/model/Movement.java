@@ -9,4 +9,4 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.ui.Model;
 import lombok.RequiredArgsConstructor;
-import jakarta.persistence.*; @Entity public class Movement{@Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id; @ManyToOne public Lot lot; @ManyToOne public DonHang purchase; public int delta;public String reason,actor;public LocalDateTime stamp=LocalDateTime.now();}
+import jakarta.persistence.*; @Entity public class Movement{@Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id; @ManyToOne public Lot lot; @ManyToOne public Voucher voucher; public int delta;}

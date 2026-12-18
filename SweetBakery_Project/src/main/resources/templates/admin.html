@@ -40,7 +40,7 @@
 <h2>Tồn và xuất</h2><form method="post" th:action="@{/admin/discard}" th:each="x : ${Lot}" >
 <input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.code} · ${x.cake.ten} · ${x.supplier.name} · ${x.made} → ${x.expiry} · tồn ${x.qty} · bán được ${x.available()} · ${warnings.warning(x)}|"></span><input required name="qty" type="number" min="1" placeholder="Số lượng"><select name="reason"><option>Hư hỏng</option><option>Tiêu hủy</option><option>Xuất khác</option></select>
 <button>Xuất</button></form>
-<details><summary>Sổ kho</summary><p th:each="x : ${Movement}"><span th:text="|#${x.id} · ${x.stamp} · ${x.lot.code} · ${x.reason} · ${x.delta} × ${x.lot.cost} ₫ · ${x.actor}|"></span></p></details></section>
+<details><summary>Sổ kho</summary><p th:each="x : ${Movement}"><span th:text="|#${x.voucher.id} · ${x.voucher.stamp} · ${x.lot.code} · ${x.voucher.reason} · ${x.delta} × ${x.lot.cost} ₫ · ${x.voucher.actor}|"></span></p></details></section>
 <section id="orders"><h2>Đơn hàng</h2><form method="post" th:action="@{/admin/order}" th:each="x : ${orders}" >
 <input type="hidden" name="id" th:value="${x.id}"><span th:text="|#${x.id} · ${x.khachHang.hoTen} · ${x.khachHang.soDienThoai} · ${x.diaChiGiaoHang} · ${x.chiTiet} · ${x.trangThai}|"></span><a th:href="@{/tai-khoan/pdf/{id}(id=${x.id})}">PDF</a><select name="next"><option>Đã xác nhận</option><option>Đang giao</option><option>Hoàn thành</option><option>Đã hủy</option></select>
 <button>Lưu</button></form></section>

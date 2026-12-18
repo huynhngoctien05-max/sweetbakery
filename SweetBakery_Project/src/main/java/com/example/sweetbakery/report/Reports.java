@@ -35,14 +35,14 @@ m.addAttribute("top",rows("select d.khachHang.hoTen,sum(d.tongTien)"+paid+" grou
 m.addAttribute("birthdays",db.createQuery("from KhachHang where month(birthday)=:month",KhachHang.class).setParameter("month",to.getMonthValue()).getResultList());
 m.addAttribute("fresh",db.createQuery("select count(k) from KhachHang k where ngayTao>=:a and ngayTao<:b",Long.class).setParameter("a",from.atStartOfDay()).setParameter("b",until.atStartOfDay()).getSingleResult());
 m.addAttribute("sales",rows("select p.ten,sum(case when d.completed>=:a and d.completed<:b and d.trangThai='Hoàn thành' then s.qty else 0 end) from SanPham p left join Lot l on l.cake=p left join SaleLine s on s.lot=l left join s.purchase d group by p.id,p.ten order by 2 desc",from,until));
-m.addAttribute("inventory",db.createQuery("select m.lot.cake.danhMuc,m.lot.cake.ten,sum(m.delta) from Movement m where m.stamp<:b group by m.lot.cake.danhMuc,m.lot.cake.id,m.lot.cake.ten",Object[].class).setParameter("b",until.atStartOfDay()).getResultList());
-m.addAttribute("costs",rows("select m.reason,sum(abs(m.delta)),sum(abs(m.delta)*m.lot.cost) from Movement m where m.stamp>=:a and m.stamp<:b group by m.reason",from,until));return "report";}
+m.addAttribute("inventory",db.createQuery("select m.lot.cake.danhMuc,m.lot.cake.ten,sum(m.delta) from Movement m where m.voucher.stamp<:b group by m.lot.cake.danhMuc,m.lot.cake.id,m.lot.cake.ten",Object[].class).setParameter("b",until.atStartOfDay()).getResultList());
+m.addAttribute("costs",rows("select m.voucher.reason,sum(abs(m.delta)),sum(abs(m.delta)*m.lot.cost) from Movement m where m.voucher.stamp>=:a and m.voucher.stamp<:b group by m.voucher.reason",from,until));return "report";}
 BigDecimal revenue(LocalDate from,LocalDate until){return Optional.ofNullable(db.createQuery("select sum(d.tongTien) from DonHang d where d.trangThai='Hoàn thành' and d.completed>=:a and d.completed<:b",BigDecimal.class).setParameter("a",from.atStartOfDay()).setParameter("b",until.atStartOfDay()).getSingleResult()).orElse(BigDecimal.ZERO);}
 @org.springframework.beans.factory.annotation.Value("${stock.days:3}") int days;
 Summary summary(){
 var today=LocalDate.now();var end=today.plusDays(1);long available=0,expiring=0,received=0,damaged=0;
 for(var l:db.createQuery("from Lot",Lot.class).getResultList()){available+=l.available();if(!l.expiry.isAfter(today.plusDays(days)))expiring+=l.available();}
-for(var r:rows("select reason,sum(abs(delta)) from Movement where stamp>=:a and stamp<:b group by reason",end.minusDays(30),end)){
+for(var r:rows("select v.reason,sum(abs(m.delta)) from Movement m join m.voucher v where v.stamp>=:a and v.stamp<:b group by v.reason",end.minusDays(30),end)){
 if(r[0].equals("Nhập"))received+=(long)r[1];if(Set.of("Hư hỏng","Tiêu hủy").contains(r[0]))damaged+=(long)r[1];}
 return new Summary(revenue(end.minusDays(30),end),revenue(end.minusDays(60),end.minusDays(30)),available,expiring,db.createQuery("select count(f) from Feedback f where approved=false",Long.class).getSingleResult(),received,damaged);}
 private Instant next=Instant.MIN;

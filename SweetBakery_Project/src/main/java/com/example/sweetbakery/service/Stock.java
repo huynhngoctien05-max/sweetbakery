@@ -21,9 +21,12 @@ var l=new Lot();l.cake=lock(SanPham.class,product);l.supplier=lock(Partner.class
 public void discard(long id,int qty,String reason,String actor){
 if(qty<1||!List.of("Hư hỏng","Tiêu hủy","Xuất khác").contains(reason))throw new IllegalArgumentException("Kiểm tra số lượng và lý do");
 var l=lock(Lot.class,id);if(reason.equals("Xuất khác")&&l.available()<qty)throw new IllegalArgumentException("Lô không khả dụng");move(l,-qty,reason,actor,null);}
-private void move(Lot l,int delta,String reason,String actor,DonHang order){
+private Voucher voucher(String reason,String actor,DonHang order){
+var v=new Voucher();v.actor=actor;v.reason=reason;v.purchase=order;db.persist(v);return v;}
+private void move(Lot l,int delta,String reason,String actor,DonHang order){move(l,delta,voucher(reason,actor,order));}
+private void move(Lot l,int delta,Voucher v){
 if((long)l.qty+delta<0)throw new IllegalArgumentException("Không đủ tồn kho");
-l.qty+=delta;var row=new Movement();row.lot=l;row.delta=delta;row.actor=actor;row.reason=reason;row.purchase=order;db.persist(row);}
+l.qty+=delta;var row=new Movement();row.lot=l;row.delta=delta;row.voucher=v;v.items.add(row);db.persist(row);}
 public DonHang checkout(long uid,Map<Long,Integer> cart,String address){
 var user=lock(KhachHang.class,uid);
 var order=new DonHang();order.setKhachHang(user);order.setDiaChiGiaoHang(address);
@@ -38,15 +41,15 @@ var line=new SaleLine();line.lot=l;line.qty=take;line.title=p.getTen();line.pric
 if(left!=0)throw new IllegalArgumentException("Không đủ bánh còn hạn: "+p.getTen());}
 if(total.signum()<=0||total.precision()>12||text.length()>2500)throw new IllegalArgumentException("Kiểm tra lại giá trị và kích thước đơn");
 order.setChiTiet(text.toString());order.setTongTien(total);db.persist(order);
-for(var line:order.lines)move(line.lot,-line.qty,"Bán",user.getEmail(),order);
+var sale=voucher("Bán",user.getEmail(),order);for(var line:order.lines)move(line.lot,-line.qty,sale);
 var receipt=new Receipt();receipt.purchase=order;db.persist(receipt);return order;}
 public void status(long id,String next,String actor){
 var d=lock(DonHang.class,id);String old=d.getTrangThai();
-if(next.equals("Đã hủy")&&List.of("Đã tiếp nhận","Đã xác nhận").contains(old)){
+if(next.equals("Đã hủy")&&List.of("Đã tiếp nhận","Đã xác nhận","Đang giao").contains(old)){
 for(var line:d.lines){
 var l=lock(Lot.class,line.lot.id);db.refresh(l,PESSIMISTIC_WRITE);
 move(l,line.qty,"Hoàn",actor,d);
-if(l.expiry.isBefore(LocalDate.now()))move(l,-line.qty,"Tiêu hủy",actor,d);}
+if(old.equals("Đang giao")||l.expiry.isBefore(LocalDate.now()))move(l,-line.qty,"Tiêu hủy",actor,d);}
 }else if(next.equals(Map.of("Đã tiếp nhận","Đã xác nhận","Đã xác nhận","Đang giao","Đang giao","Hoàn thành").get(old))){
 if(d.lines.stream().anyMatch(i->i.lot.expiry.isBefore(LocalDate.now())))throw new IllegalArgumentException("Đơn chứa lô hết hạn");
 if(next.equals("Hoàn thành"))d.completed=LocalDateTime.now();

@@ -32,7 +32,7 @@
   <div class="product-grid"><article class="product-card" th:each="p : ${ketQua.content}">
     <a class="product-image" th:href="@{/san-pham/{id}(id=${p.id})}"><img th:src="${p.anh}" th:alt="${p.ten}"><span class="quick-view">Xem chi tiết ↗</span></a>
     <div class="product-info"><span class="category" th:text="${p.danhMuc}"></span><h3><a th:href="@{/san-pham/{id}(id=${p.id})}" th:text="${p.ten}"></a></h3>
-    <div class="product-bottom"><strong th:text="|${#numbers.formatDecimal(p.gia,0,'COMMA',0,'POINT')} ₫|"></strong><form th:action="@{/gio-hang/them/{id}(id=${p.id})}" method="post"><button class="add-button" aria-label="Thêm vào giỏ">＋</button></form></div></div>
+    <div class="product-bottom"><strong th:text="|${#numbers.formatDecimal(p.gia,0,'COMMA',0,'POINT')} ₫|"></strong><small th:unless="${available.containsKey(p.id)}">Tạm hết</small><form th:if="${available.containsKey(p.id)}" th:action="@{/gio-hang/them/{id}(id=${p.id})}" method="post"><button class="add-button" aria-label="Thêm vào giỏ">＋</button></form></div></div>
   </article></div>
   <nav class="catalog-pages" aria-label="Phân trang" th:if="${ketQua.totalPages > 1}">
     <a th:if="${ketQua.hasPrevious()}" th:href="@{/san-pham(tuKhoa=${tuKhoa},danhMuc=${danhMuc},giaTu=${giaTu},giaDen=${giaDen},sapXep=${sapXep},trang=${ketQua.number - 1})}">← Trang trước</a>
