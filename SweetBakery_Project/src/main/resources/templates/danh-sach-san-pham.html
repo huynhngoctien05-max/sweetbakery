@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Danh sách bánh | SweetBakery</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <style>
+    .catalog-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin:2rem 0}
+    .catalog-filter label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+    .catalog-filter input,.catalog-filter select{width:100%;min-height:44px;padding:10px;border:1px solid #d8b7c1;border-radius:9px;background:white;color:#36242d}
+    .catalog-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin:2rem 0}
+  </style>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" th:href="@{/}"><span class="brand-icon">✿</span><span>Sweet<span class="brand-pink">Bakery</span><small>BÁNH NGỌT TỪ TRÁI TIM</small></span></a>
+  <nav><a th:href="@{/}">Trang chủ</a><a class="active" th:href="@{/san-pham}">Bánh kem</a><a th:href="@{/gio-hang}">Giỏ hàng</a></nav>
+  <div class="header-actions"><a th:if="${session.khachHangId == null}" th:href="@{/dang-nhap}">Đăng nhập</a><a th:if="${session.khachHangId != null}" th:href="@{/tai-khoan/don-hang}">Đơn hàng của tôi</a></div>
+</header>
+<main class="products-section">
+  <div class="section-heading"><div><h2>Khám phá bánh kem</h2><p th:text="|${ketQua.totalElements} sản phẩm phù hợp|"></p></div></div>
+  <form class="catalog-filter" method="get" th:action="@{/san-pham}">
+    <label>Từ khóa<input name="tuKhoa" type="search" th:value="${tuKhoa}" placeholder="Tên bánh..."></label>
+    <label>Danh mục<select name="danhMuc"><option value="">Tất cả</option><option th:each="dm : ${danhMucs}" th:value="${dm}" th:text="${dm}" th:selected="${dm == danhMuc}"></option></select></label>
+    <label>Giá từ (₫)<input type="number" min="0" name="giaTu" th:value="${giaTu}" placeholder="Không giới hạn"></label>
+    <label>Giá đến (₫)<input type="number" min="0" name="giaDen" th:value="${giaDen}" placeholder="Không giới hạn"></label>
+    <label>Sắp xếp<select name="sapXep"><option value="noi-bat" th:selected="${sapXep == 'noi-bat'}">Nổi bật</option><option value="moi-nhat" th:selected="${sapXep == 'moi-nhat'}">Mới nhất</option><option value="gia-tang" th:selected="${sapXep == 'gia-tang'}">Giá tăng dần</option><option value="gia-giam" th:selected="${sapXep == 'gia-giam'}">Giá giảm dần</option></select></label>
+    <button class="button" type="submit">Tìm bánh</button><a th:href="@{/san-pham}">Xóa bộ lọc</a>
+  </form>
+  <p th:if="${loi != null}" class="empty-state" th:text="${loi}"></p>
+  <div th:if="${ketQua.empty and loi == null}" class="empty-state">Không tìm thấy bánh phù hợp.</div>
+  <div class="product-grid"><article class="product-card" th:each="p : ${ketQua.content}">
+    <a class="product-image" th:href="@{/san-pham/{id}(id=${p.id})}"><img th:src="${p.anh}" th:alt="${p.ten}"><span class="quick-view">Xem chi tiết ↗</span></a>
+    <div class="product-info"><span class="category" th:text="${p.danhMuc}"></span><h3><a th:href="@{/san-pham/{id}(id=${p.id})}" th:text="${p.ten}"></a></h3>
+    <div class="product-bottom"><strong th:text="|${#numbers.formatDecimal(p.gia,0,'COMMA',0,'POINT')} ₫|"></strong><form th:action="@{/gio-hang/them/{id}(id=${p.id})}" method="post"><button class="add-button" aria-label="Thêm vào giỏ">＋</button></form></div></div>
+  </article></div>
+  <nav class="catalog-pages" aria-label="Phân trang" th:if="${ketQua.totalPages > 1}">
+    <a th:if="${ketQua.hasPrevious()}" th:href="@{/san-pham(tuKhoa=${tuKhoa},danhMuc=${danhMuc},giaTu=${giaTu},giaDen=${giaDen},sapXep=${sapXep},trang=${ketQua.number - 1})}">← Trang trước</a>
+    <span th:text="|Trang ${ketQua.number + 1}/${ketQua.totalPages}|"></span>
+    <a th:if="${ketQua.hasNext()}" th:href="@{/san-pham(tuKhoa=${tuKhoa},danhMuc=${danhMuc},giaTu=${giaTu},giaDen=${giaDen},sapXep=${sapXep},trang=${ketQua.number + 1})}">Trang sau →</a>
+  </nav>
+</main>
+<footer class="site-footer"><p>SweetBakery · Ngọt ngào trong từng khoảnh khắc.</p></footer>
+</body></html>

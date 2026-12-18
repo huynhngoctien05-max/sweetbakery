@@ -2,6 +2,7 @@ package com.example.sweetbakery.controller;
 
 import com.example.sweetbakery.repository.SanPhamRepository;
 import com.example.sweetbakery.model.SanPham;
+import com.example.sweetbakery.service.SanPhamService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,7 +12,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class HomeController {
     private final SanPhamRepository sanPhamRepository;
-    public HomeController(SanPhamRepository sanPhamRepository) { this.sanPhamRepository = sanPhamRepository; }
+    private final SanPhamService sanPhamService;
+    public HomeController(SanPhamRepository sanPhamRepository, SanPhamService sanPhamService) {
+        this.sanPhamRepository = sanPhamRepository;
+        this.sanPhamService = sanPhamService;
+    }
 
     @GetMapping("/")
     public String home(@RequestParam(required = false) String tuKhoa, Model model) {
@@ -30,6 +35,7 @@ public class HomeController {
         SanPham p = sanPhamRepository.findById(id).orElse(null);
         if (p == null) return "redirect:/?khongTimThay=1";
         model.addAttribute("sanPham", p);
+        model.addAttribute("lienQuan", sanPhamService.lienQuan(p));
         return "product-detail";
     }
 }
