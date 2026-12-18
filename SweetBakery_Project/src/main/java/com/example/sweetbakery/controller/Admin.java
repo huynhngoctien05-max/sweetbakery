@@ -38,17 +38,17 @@ public class Admin {
     m.addAttribute("q", q);
     m.addAttribute("category", category);
     m.addAttribute("page", Math.max(page, 0));
-    m.addAttribute(
-        "cakes",
-        db.createQuery(
+    var results=db.createQuery(
                 "from SanPham where lower(ten) like lower(:q) and (:c='' or danhMuc=:c) order by id"
                     + " desc",
                 SanPham.class)
             .setParameter("q", "%" + q + "%")
             .setParameter("c", category)
             .setFirstResult(Math.max(0, page) * 8)
-            .setMaxResults(8)
-            .getResultList());
+            .setMaxResults(9)
+            .getResultList();
+    m.addAttribute("cakes",results.stream().limit(8).toList());
+    m.addAttribute("hasNext",results.size()>8);
     m.addAttribute("warnings", warnings);
     m.addAttribute("categories", categories.all());
     for (String type : List.of("SanPham", "Partner", "Lot", "KhachHang", "Feedback", "Movement"))
@@ -105,6 +105,7 @@ public class Admin {
     var u = stock.lock(KhachHang.class, id);
     if (u.getEmail().equalsIgnoreCase(principal.getName()))
       throw new IllegalArgumentException("Không thể tự đổi quyền");
+    if(!Set.of("role","lock").contains(action))throw new IllegalArgumentException("Thao tác không hợp lệ");
     if (action.equals("role")) u.manager = !u.admin();
     else u.locked = !Boolean.TRUE.equals(u.locked);
     u.revision = UUID.randomUUID().toString();
@@ -184,7 +185,7 @@ public class Admin {
         } finally {
           reader.dispose();
         }
-      }
+      } catch(javax.imageio.IIOException ex){throw new IllegalArgumentException("Tệp ảnh bị hỏng");}
     }
     p.setTen(title);
     p.setGia(BigDecimal.valueOf(price));
@@ -218,6 +219,7 @@ public class Admin {
   @Transactional
   String moderate(@RequestParam long id, @RequestParam String action, RedirectAttributes f) {
     var row = stock.lock(Feedback.class, id);
+    if(!Set.of("remove","approve").contains(action))throw new IllegalArgumentException("Thao tác không hợp lệ");
     if (action.equals("remove")) db.remove(row);
     else row.approved = !row.approved;
     return done(f);

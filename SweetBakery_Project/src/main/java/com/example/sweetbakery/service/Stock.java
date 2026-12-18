@@ -138,25 +138,35 @@ public class Stock {
     return order;
   }
 
-  public void status(long id, String next, String actor) {
-    var d = lock(DonHang.class, id);
-    String old = d.getTrangThai();
-    if (next.equals("Đã hủy")
-        && List.of("Đã tiếp nhận", "Đã xác nhận", "Đang giao").contains(old)) {
-      for (var line : d.lines) {
-        var l = lock(Lot.class, line.lot.id);
-        db.refresh(l, PESSIMISTIC_WRITE);
-        move(l, line.qty, "Hoàn", actor, d);
-        if (old.equals("Đang giao") || l.expiry.isBefore(LocalDate.now()))
-          move(l, -line.qty, "Tiêu hủy", actor, d);
+  public void cancelOwn(long id,long customer,String actor){
+    var order=lock(DonHang.class,id);
+    if(!order.getKhachHang().getId().equals(customer))
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+    if(!order.getTrangThai().equals("Đã tiếp nhận"))
+      throw new IllegalArgumentException("Đơn đã được xử lý. Vui lòng liên hệ cửa hàng.");
+    status(id,"Đã hủy",actor);
+  }
+
+  public void status(long id,String next,String actor){
+    var d=lock(DonHang.class,id);
+    if(!d.transitions().contains(next))throw new IllegalArgumentException("Không thể chuyển trạng thái");
+    if(next.equals("Đã hủy")){
+      Voucher returned=null,waste=null;
+      for(var line:d.lines){
+        var l=lock(Lot.class,line.lot.id);
+        db.refresh(l,PESSIMISTIC_WRITE);
+        if(returned==null)returned=voucher("Hoàn",actor,d);
+        move(l,line.qty,returned);
+        if(d.getTrangThai().equals("Đang giao")||l.expiry.isBefore(LocalDate.now())){
+          if(waste==null)waste=voucher("Tiêu hủy",actor,d);
+          move(l,-line.qty,waste);
+        }
       }
-    } else if (next.equals(
-        Map.of("Đã tiếp nhận", "Đã xác nhận", "Đã xác nhận", "Đang giao", "Đang giao", "Hoàn thành")
-            .get(old))) {
-      if (d.lines.stream().anyMatch(i -> i.lot.expiry.isBefore(LocalDate.now())))
+    }else{
+      if(d.lines.stream().anyMatch(i->i.lot.expiry.isBefore(LocalDate.now())))
         throw new IllegalArgumentException("Đơn chứa lô hết hạn");
-      if (next.equals("Hoàn thành")) d.completed = LocalDateTime.now();
-    } else throw new IllegalArgumentException("Không thể chuyển trạng thái");
+      if(next.equals("Hoàn thành"))d.completed=LocalDateTime.now();
+    }
     d.setTrangThai(next);
   }
 }

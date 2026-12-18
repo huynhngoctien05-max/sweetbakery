@@ -12,6 +12,15 @@ public class DonHang {
 
   public LocalDateTime completed;
 
+  public java.util.List<String> transitions() {
+    return switch(trangThai) {
+      case "Đã tiếp nhận" -> java.util.List.of("Đã xác nhận","Đã hủy");
+      case "Đã xác nhận" -> java.util.List.of("Đang giao","Đã hủy");
+      case "Đang giao" -> java.util.List.of("Hoàn thành","Đã hủy");
+      default -> java.util.List.of();
+    };
+  }
+
   public void setTrangThai(String s) {
     trangThai = s;
   }

@@ -1,9 +1,9 @@
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/style.css"><title>Hồ sơ</title>
-<main class="page-wrap"><a href="/">SweetBakery</a> · <a href="/tai-khoan/don-hang">Đơn hàng</a>
+<body><header th:replace="~{session :: store}"></header><main class="page-wrap">
 <h1>Hồ sơ</h1><p th:text="${notice}"></p>
 <form class="form-stack" method="post" th:action="@{/tai-khoan}">
 <label>Họ tên<input name="name" th:value="${u.hoTen}"></label>
 <label>Điện thoại<input name="phone" th:value="${u.soDienThoai}"></label>
 <label>Sinh nhật<input type="date" name="birthday" th:value="${u.birthday}"></label>
 <input type="password" name="current" placeholder="Mật khẩu cũ"><input type="password" name="password" placeholder="Mật khẩu mới (tùy chọn)">
-<button class="button">Lưu</button></form><h2>Liên hệ</h2><form method="post" th:action="@{/tai-khoan/feedback}"><input th:if="${sanPham!=null}" type="hidden" name="product" th:value="${sanPham.id}"><textarea name="message" required maxlength="1000"></textarea><button class="button">Gửi</button></form></main></html>
+<button class="button">Lưu</button></form><h2>Liên hệ</h2><form method="post" th:action="@{/tai-khoan/feedback}"><input th:if="${sanPham!=null}" type="hidden" name="product" th:value="${sanPham.id}"><textarea name="message" required maxlength="1000"></textarea><button class="button">Gửi</button></form></main></body></html>

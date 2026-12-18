@@ -12,11 +12,7 @@
   </style>
 </head>
 <body>
-<header class="site-header">
-  <a class="brand" th:href="@{/}"><span class="brand-icon">✿</span><span>Sweet<span class="brand-pink">Bakery</span><small>BÁNH NGỌT TỪ TRÁI TIM</small></span></a>
-  <nav><a th:href="@{/}">Trang chủ</a><a class="active" th:href="@{/san-pham}">Bánh kem</a><a th:href="@{/gio-hang}">Giỏ hàng</a></nav>
-  <div class="header-actions"><a th:if="${session.khachHangId == null}" th:href="@{/dang-nhap}">Đăng nhập</a><a th:if="${session.khachHangId != null}" th:href="@{/tai-khoan/don-hang}">Đơn hàng của tôi</a></div>
-</header>
+<header th:replace="~{session :: store}"></header>
 <main class="products-section">
   <div class="section-heading"><div><h2>Khám phá bánh kem</h2><p th:text="|${ketQua.totalElements} sản phẩm phù hợp|"></p></div></div>
   <form class="catalog-filter" method="get" th:action="@{/san-pham}">

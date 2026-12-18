@@ -19,6 +19,16 @@ public class GioHangController {
   private final com.example.sweetbakery.service.Carts carts;
   private final com.example.sweetbakery.service.Mailer mail;
 
+  private final com.example.sweetbakery.service.Stock stock;
+
+  @PostMapping("/tai-khoan/don-hang/{id}/huy")
+  public String cancel(@PathVariable long id,@SessionAttribute Long khachHangId,
+      java.security.Principal actor,org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
+    stock.cancelOwn(id,khachHangId,actor.getName());
+    flash.addFlashAttribute("notice","Đã hủy đơn #"+id);
+    return "redirect:/tai-khoan/don-hang";
+  }
+
   @PostMapping("/gio-hang/them/{id}")
   public String them(
       @PathVariable Long id, @RequestParam(defaultValue = "1") int soLuong, HttpSession session) {
@@ -42,7 +52,7 @@ public class GioHangController {
         c -> {
           for (Long id : new ArrayList<>(c.keySet())) {
             try {
-              int q = Integer.parseInt(params.getOrDefault("soLuong_" + id, "1"));
+              int q = Integer.parseInt(params.getOrDefault("soLuong_" + id, c.get(id).toString()));
               if (q <= 0) c.remove(id);
               else c.put(id, Math.min(q, 99));
             } catch (NumberFormatException ignored) {
@@ -116,6 +126,7 @@ public class GioHangController {
 
   @GetMapping("/don-hang-thanh-cong")
   public String thanhCong(HttpSession session, Model model) {
+    if(session.getAttribute("donHangVuaDat")==null)return "redirect:/tai-khoan/don-hang";
     model.addAttribute("maDonHang", session.getAttribute("donHangVuaDat"));
     return "don-hang-thanh-cong";
   }
