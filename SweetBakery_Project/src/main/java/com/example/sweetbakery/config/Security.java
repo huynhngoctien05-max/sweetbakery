@@ -56,6 +56,15 @@ public class Security implements WebMvcConfigurer {
                     .authenticated()
                     .anyRequest()
                     .permitAll())
+        .exceptionHandling(
+            errors ->
+                errors.defaultAuthenticationEntryPointFor(
+                    (req, res, e) -> {
+                      res.setStatus(401);
+                      res.setContentType("application/json");
+                      res.getWriter().write("{\"error\":\"Unauthorized\"}");
+                    },
+                    req -> req.getRequestURI().startsWith(req.getContextPath() + "/api/")))
         .formLogin(
             f ->
                 f.loginPage("/dang-nhap")
@@ -102,7 +111,9 @@ public class Security implements WebMvcConfigurer {
   }
 
   @Bean
-  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="bakery.bootstrap",matchIfMissing=true)
+  @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+      name = "bakery.bootstrap",
+      matchIfMissing = true)
   org.springframework.boot.CommandLineRunner bootstrap(
       org.springframework.security.crypto.password.PasswordEncoder encoder) {
     return args -> {
@@ -110,7 +121,9 @@ public class Security implements WebMvcConfigurer {
       if (email != null
           && pass != null
           && pass.length() >= 12
-          && !email.isBlank() && !pass.isBlank() && pass.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72
+          && !email.isBlank()
+          && !pass.isBlank()
+          && pass.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72
           && !users.existsByEmailIgnoreCase(email)) {
         var u = new KhachHang();
         u.setEmail(email);

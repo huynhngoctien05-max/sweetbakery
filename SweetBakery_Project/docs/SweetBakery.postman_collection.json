@@ -11,6 +11,25 @@
   ],
   "item": [
     {
+      "name": "Anonymous",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/categories",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Login form",
       "request": {
         "method": "GET",
@@ -23,7 +42,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.collectionVariables.set('csrf',pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/)[1]);"
+              "pm.collectionVariables.set('csrf',pm.response.text().match(/name=\"_csrf\"[^>]*value=\"([^\"]+)\"/)[1]);",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.unset('id');"
             ]
           }
         }
@@ -54,7 +75,17 @@
           ]
         }
       },
-      "event": []
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "CSRF",
@@ -69,7 +100,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.collectionVariables.set('csrf',pm.response.json().token);"
+              "pm.collectionVariables.set('csrf',pm.response.json().token);",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
             ]
           }
         }
@@ -82,7 +114,18 @@
         "url": "{{base}}/api/categories",
         "header": []
       },
-      "event": []
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON list',()=>pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create",
@@ -110,7 +153,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.collectionVariables.set('id',pm.response.json().id);"
+              "pm.collectionVariables.set('id',pm.response.json().id);",
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
             ]
           }
         }
@@ -123,7 +167,18 @@
         "url": "{{base}}/api/categories/{{id}}",
         "header": []
       },
-      "event": []
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Same category',()=>pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get('id'))));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Update",
@@ -145,7 +200,18 @@
           "raw": "{\"name\":\"Bánh mới {{id}}\"}"
         }
       },
-      "event": []
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Same category',()=>pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get('id'))));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Delete",
@@ -159,7 +225,121 @@
           }
         ]
       },
-      "event": []
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blank name",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/categories",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\" \"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing CSRF",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/categories",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Bánh thử {{$timestamp}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleted category",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/categories/{{id}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/dang-xuat",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logout',()=>pm.response.to.have.status(200));",
+              "pm.collectionVariables.unset('csrf');pm.collectionVariables.unset('id');"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
