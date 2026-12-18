@@ -53,6 +53,8 @@ public class Reports {
     LocalDate now = LocalDate.now();
     if (from == null) from = now.withDayOfMonth(1);
     if (to == null) to = now;
+    if (!Set.of("day", "week", "month", "year").contains(period))
+      throw new IllegalArgumentException("Kỳ báo cáo không hợp lệ");
     if (from.isAfter(to) || from.plusYears(20).isBefore(to))
       throw new IllegalArgumentException("Chọn khoảng tối đa 20 năm");
     var until = to.plusDays(1);
@@ -150,7 +152,7 @@ public class Reports {
     var end = today.plusDays(1);
     long available = 0, expiring = 0, received = 0, damaged = 0;
     for (var l : db.createQuery("from Lot", Lot.class).getResultList()) {
-      if(!l.cake.isConHang())continue;
+      if (!l.cake.isConHang()) continue;
       available += l.available();
       if (!l.expiry.isAfter(today.plusDays(days))) expiring += l.available();
     }
@@ -178,11 +180,38 @@ public class Reports {
 
   @PostMapping(value = "/admin/ai", produces = "text/plain;charset=UTF-8")
   @ResponseBody
-  String suggest() {
-    return analyze(System.getenv("OPENAI_API_KEY"), "https://api.openai.com");
+  String suggest(@RequestParam(required = false) Long review) {
+    return analyze(System.getenv("OPENAI_API_KEY"), "https://api.openai.com", review);
   }
 
   public String analyze(String key, String base) {
+    return analyze(key, base, null);
+  }
+
+  record ReviewSignals(
+      int length, long links, long digits, long repeatedMessages, long punctuation) {}
+
+  private ReviewSignals signals(long id) {
+    var row = db.find(Feedback.class, id);
+    if (row == null) throw new IllegalArgumentException("Phản hồi không tồn tại");
+    String text = row.message;
+    long copies =
+        db.createQuery("select count(f) from Feedback f where f.message=:body", Long.class)
+            .setParameter("body", text)
+            .getSingleResult();
+    return new ReviewSignals(
+        text.length(),
+        java.util.regex.Pattern.compile(
+                "https?://|www[.]", java.util.regex.Pattern.CASE_INSENSITIVE)
+            .matcher(text)
+            .results()
+            .count(),
+        text.codePoints().filter(Character::isDigit).count(),
+        copies,
+        text.codePoints().filter(c -> c == '!' || c == '?').count());
+  }
+
+  public String analyze(String key, String base, Long review) {
     if (key == null || key.isBlank())
       return "Chưa cấu hình OPENAI_API_KEY. Báo cáo SQL vẫn hoạt động.";
     synchronized (this) {
@@ -203,11 +232,15 @@ public class Reports {
       return ChatClient.create(model)
           .prompt()
           .system(
-              "Tư vấn SweetBakery bằng tiếng Việt. So sánh doanh thu 30 ngày với 30 ngày trước,"
-                  + " phát hiện bất thường, đề xuất nhập và chỉ khuyến mãi bánh còn hạn. Gợi ý danh"
-                  + " mục, mẫu mô tả bánh, mẫu chăm sóc khách, tiêu chí duyệt spam thủ công. Không"
-                  + " suy diễn dữ liệu cá nhân, sản phẩm hay hạn dùng.")
-          .user(summary().toString())
+              review != null
+                  ? "Dựa duy nhất vào số liệu tổng hợp của một phản hồi, gợi ý bằng tiếng Việt mức"
+                        + " cần kiểm tra spam và lý do. Không kết luận chắc chắn, quản trị viên"
+                        + " quyết định."
+                  : "Tư vấn SweetBakery bằng tiếng Việt. So sánh doanh thu 30 ngày với 30 ngày"
+                        + " trước, phát hiện bất thường, đề xuất nhập và chỉ khuyến mãi bánh còn"
+                        + " hạn. Gợi ý danh mục, mẫu mô tả bánh, mẫu chăm sóc khách, tiêu chí duyệt"
+                        + " spam thủ công. Không suy diễn dữ liệu cá nhân, sản phẩm hay hạn dùng.")
+          .user(review == null ? summary().toString() : signals(review).toString())
           .call()
           .content();
     } catch (RuntimeException e) {

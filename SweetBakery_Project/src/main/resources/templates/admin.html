@@ -1,6 +1,6 @@
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SweetBakery · Quản trị</title>
 <link rel="stylesheet" href="/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
-<style>body{background:#fff6f7;color:#492e38;font:16px system-ui}header,section,aside{padding:1.4rem;background:white;border-radius:18px;margin:1rem}header,form,main{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}main{align-items:flex-start}article{flex:1;min-width:0}aside{position:sticky;top:1rem;display:grid;gap:1rem}a{color:#ab335c}form,p{padding:.7rem 0;border-bottom:1px solid #efdde2;overflow-wrap:anywhere}input,button,select,textarea{max-width:100%;border:1px solid #ead7de;padding:.5rem;border-radius:9px}button{background:#94244c;color:white}h2{font: bold 1.6rem Georgia}span{overflow-wrap:anywhere}@media(max-width:780px){aside{position:static;display:flex;flex-wrap:wrap}main{display:block}}</style>
+<style>body{background:#fff6f7;color:#492e38;font:16px system-ui}header,section,aside{padding:1.4rem;background:white;border-radius:18px;margin:1rem}header,form,main{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}main{align-items:flex-start}article{flex:1;min-width:0}aside{position:sticky;top:1rem;display:grid;gap:1rem}a{color:#ab335c}form,p{padding:.7rem 0;border-bottom:1px solid #efdde2;overflow-wrap:anywhere}input,button,select,textarea{max-width:100%;border:1px solid #ead7de;padding:.5rem;border-radius:9px}button:disabled{opacity:.45}button{background:#94244c;color:white}h2{font: bold 1.6rem Georgia}span{overflow-wrap:anywhere}@media(max-width:780px){aside{position:static;display:flex;flex-wrap:wrap}main{display:block}}</style>
 <header class="d-flex gap-3 align-items-center flex-wrap bg-white p-3 rounded-4 mb-3" th:fragment="top"><strong>✿ SweetBakery</strong><a href="/">Cửa hàng</a><a href="/admin">Quản trị</a><a href="/admin/report">Báo cáo</a><form class="m-0 p-0 border-0" method="post" th:action="@{/dang-xuat}"><button>Đăng xuất</button></form><strong th:text="${notice}"></strong></header>
 <main><aside><a href="#cakes">Bánh</a><a href="#category">Danh mục</a><a href="#partner">Nhà cung cấp</a><a href="#lots">Kho</a><a href="#orders">Đơn hàng</a><a href="#users">Khách hàng</a><a href="#feedback">Phản hồi</a></aside>
 <article><section><h2>Tổng quan</h2><span th:text="|${SanPham.size()} sản phẩm · ${orders.size()} đơn hàng · ${Lot.size()} lô · ${KhachHang.size()} tài khoản|"></span></section>
@@ -38,16 +38,31 @@
 <select name="product" required><option th:each="v : ${SanPham}" th:value="${v.id}" th:text="${v.ten}"></option></select><select name="partner" required><option th:each="v : ${Partner}" th:value="${v.id}" th:text="${v.name}"></option></select><input name="code" placeholder="Mã lô" required>NSX<input type="date" name="made" required>HSD<input type="date" name="expiry" required><input type="number" name="qty" placeholder="Số lượng" required><input type="number" name="cost" placeholder="Đơn giá nhập" required>
 <button th:disabled="${Partner.isEmpty() or SanPham.isEmpty()}">Nhập</button>
 <a th:if="${Partner.isEmpty()}" href="#partner">Thêm nhà cung cấp trước khi nhập</a></form>
-<h2>Tồn và xuất</h2><form method="post" th:action="@{/admin/discard}" th:each="x : ${Lot}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.code} · ${x.cake.ten} · ${x.supplier.name} · ${x.made} → ${x.expiry} · tồn ${x.qty} · bán được ${x.available()} · ${warnings.warning(x)}|"></span><input required name="qty" type="number" min="1" placeholder="Số lượng"><select name="reason"><option>Hư hỏng</option><option>Tiêu hủy</option><option>Xuất khác</option></select>
+<h2>Tồn kho</h2>
+<details><summary>Tổng hợp theo danh mục và sản phẩm</summary>
+<div class="table-responsive"><table class="table"><thead><tr><th>Danh mục</th><th>Bánh</th><th>Thực tế</th><th>Khả dụng</th></tr></thead>
+<tbody><tr th:each="r : ${balances}"><td th:each="v : ${r}" th:text="${v}"></td></tr></tbody></table></div></details>
+<h2 class="mt-4">Xuất theo lô</h2>
+<label>Lọc theo mã lô, bánh, nhà cung cấp hoặc cảnh báo <input type="search" data-filter="#lots form[action='/admin/discard']"></label>
+<form method="post" th:action="@{/admin/discard}" th:each="x : ${Lot}" >
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.code} · ${x.cake.ten} · ${x.supplier.name} · ${x.made} → ${x.expiry} · tồn ${x.qty} · bán được ${x.cake.conHang ? x.available() : 0} · ${warnings.warning(x)}|"></span><input required name="qty" type="number" min="1" placeholder="Số lượng"><select name="reason"><option>Hư hỏng</option><option>Tiêu hủy</option><option>Xuất khác</option></select>
 <button th:disabled="${x.qty == 0}">Xuất</button></form>
 <details><summary>Sổ kho</summary><p th:each="x : ${Movement}"><span th:text="|Phiếu #${x.voucher.id} · ${x.lot.cake.ten} · ${x.voucher.stamp} · ${x.lot.code} · ${x.voucher.reason} · ${x.delta} × ${x.lot.cost} ₫ · ${x.voucher.actor}|"></span></p></details></section>
-<section id="orders"><h2>Đơn hàng</h2><form method="post" th:action="@{/admin/order}" th:each="x : ${orders}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|#${x.id} · ${x.khachHang.hoTen} · ${x.khachHang.soDienThoai} · ${x.diaChiGiaoHang} · ${x.chiTiet} · ${x.trangThai}|"></span><a th:href="@{/tai-khoan/pdf/{id}(id=${x.id})}">PDF</a><th:block th:unless="${x.transitions().isEmpty()}"><select name="next" aria-label="Trạng thái tiếp theo"><option th:each="state : ${x.transitions()}" th:text="${state}"></option></select>
+<section id="orders"><h2>Đơn hàng</h2><input type="search" data-filter="#orders form" placeholder="Tìm đơn, khách, trạng thái"><form method="post" th:action="@{/admin/order}" th:each="x : ${orders}" >
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|#${x.id} · ${x.khachHang.hoTen} · ${x.khachHang.soDienThoai} · ${x.diaChiGiaoHang} · ${x.chiTiet} · ${x.tongTien} ₫ · ${x.trangThai}|"></span><a th:href="@{/tai-khoan/pdf/{id}(id=${x.id})}">PDF</a><th:block th:unless="${x.transitions().isEmpty()}"><select name="next" aria-label="Trạng thái tiếp theo"><option th:each="state : ${x.transitions()}" th:text="${state}"></option></select>
 <button>Cập nhật</button></th:block></form></section>
-<section id="users"><h2>Tài khoản</h2><form method="post" th:action="@{/admin/account}" th:each="x : ${KhachHang}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.hoTen} · ${x.email} · ${x.admin() ? 'Admin' : 'Khách'}|"></span><button th:if="${x.id != session.khachHangId}" name="action" value="role">Đổi vai trò</button>
+<section id="users"><h2>Tài khoản</h2><input type="search" data-filter="#users form" placeholder="Tìm tên, email, số điện thoại"><form method="post" th:action="@{/admin/account}" th:each="x : ${KhachHang}" >
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.hoTen} · ${x.email} · ${x.soDienThoai} · ${x.admin() ? 'Admin' : 'Khách'}|"></span><button th:if="${x.id != session.khachHangId}" name="action" value="role">Đổi vai trò</button>
 <button th:if="${x.id != session.khachHangId}" name="action" value="lock"><span th:text="${x.locked == true ? 'Mở khóa' : 'Khóa'}"></span></button></form></section>
 <section id="feedback"><h2>Phản hồi</h2><form method="post" th:action="@{/admin/feedback}" th:each="x : ${Feedback}" >
-<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.author.email} · ${x.cake == null ? 'Liên hệ' : x.cake.ten} · ${x.message}|"></span><button name="action" value="remove">Xóa</button>
-<button name="action" value="approve"><span th:text="${x.approved ? 'Ẩn' : 'Duyệt'}"></span></button></form></section></article></main></html>
+<input type="hidden" name="id" th:value="${x.id}"><span th:text="|${x.author.email} · ${x.cake == null ? 'Liên hệ' : x.cake.ten} · ${x.message}|"></span><button type="submit" th:formaction="@{/admin/ai}" name="review" th:value="${x.id}">Gợi ý kiểm tra spam</button>
+<button name="action" value="remove">Xóa</button>
+<button name="action" value="approve"><span th:text="${x.approved ? 'Ẩn' : 'Duyệt'}"></span></button></form></section></article></main>
+<script>
+document.querySelectorAll('[data-filter]').forEach(input => input.addEventListener('input', () => {
+  const query = input.value.trim().toLocaleLowerCase('vi');
+  document.querySelectorAll(input.dataset.filter).forEach(row => {
+    row.hidden = !row.querySelector('span').textContent.toLocaleLowerCase('vi').includes(query);
+  });
+}));
+</script></html>

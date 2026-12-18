@@ -37,7 +37,7 @@ public class HomeController {
                           || p.getDanhMuc().toLowerCase().contains(q))
               .toList();
     }
-    model.addAttribute("groups",sanPhamService.danhMucDangBan());
+    model.addAttribute("groups", sanPhamService.danhMucDangBan());
     model.addAttribute("sanPhams", products);
     model.addAttribute("tuKhoa", tuKhoa == null ? "" : tuKhoa);
     return "home";
@@ -46,7 +46,9 @@ public class HomeController {
   @GetMapping("/san-pham/{id}")
   public String chiTiet(@PathVariable Long id, Model model) {
     SanPham p = sanPhamRepository.findById(id).orElse(null);
-    if (p == null || !p.isConHang()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+    if (p == null || !p.isConHang())
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.NOT_FOUND);
     model.addAttribute("sanPham", p);
     model.addAttribute(
         "reviews",

@@ -22,10 +22,13 @@ public class GioHangController {
   private final com.example.sweetbakery.service.Stock stock;
 
   @PostMapping("/tai-khoan/don-hang/{id}/huy")
-  public String cancel(@PathVariable long id,@SessionAttribute Long khachHangId,
-      java.security.Principal actor,org.springframework.web.servlet.mvc.support.RedirectAttributes flash){
-    stock.cancelOwn(id,khachHangId,actor.getName());
-    flash.addFlashAttribute("notice","Đã hủy đơn #"+id);
+  public String cancel(
+      @PathVariable long id,
+      @SessionAttribute Long khachHangId,
+      java.security.Principal actor,
+      org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+    stock.cancelOwn(id, khachHangId, actor.getName());
+    flash.addFlashAttribute("notice", "Đã hủy đơn #" + id);
     return "redirect:/tai-khoan/don-hang";
   }
 
@@ -126,7 +129,7 @@ public class GioHangController {
 
   @GetMapping("/don-hang-thanh-cong")
   public String thanhCong(HttpSession session, Model model) {
-    if(session.getAttribute("donHangVuaDat")==null)return "redirect:/tai-khoan/don-hang";
+    if (session.getAttribute("donHangVuaDat") == null) return "redirect:/tai-khoan/don-hang";
     model.addAttribute("maDonHang", session.getAttribute("donHangVuaDat"));
     return "don-hang-thanh-cong";
   }

@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class FlowTest extends IsolatedDatabase {
   @Autowired MockMvc mvc;
+  @Autowired jakarta.persistence.EntityManager entityManager;
   @Autowired Stock stock;
   @Autowired KhachHangRepository users;
   @Autowired SanPhamRepository cakes;
@@ -170,6 +171,7 @@ class FlowTest extends IsolatedDatabase {
         .andExpect(status().isBadRequest());
     mvc.perform(delete(path + "/" + id).with(a).with(csrf())).andExpect(status().isNoContent());
     mvc.perform(get(path + "/" + id).with(a)).andExpect(status().isNotFound());
+    assertThat(reports.analyze("", "http://127.0.0.1")).contains("OPENAI_API_KEY");
     if (System.getenv("OPENAI_API_KEY") == null)
       mvc.perform(post("/admin/ai").with(a).with(csrf()))
           .andExpect(content().string(org.hamcrest.Matchers.containsString("OPENAI_API_KEY")));
@@ -256,6 +258,21 @@ class FlowTest extends IsolatedDatabase {
           .contains("revenue", "available")
           .doesNotContain("@test.vn", "Ngọc Tiên", "0123456789");
       assertThat(reports.analyze("local-test", base)).contains("Chờ");
+      String sensitive = "private-example@test.vn https://example.invalid/vip 0987654321";
+      mvc.perform(
+          post("/tai-khoan/feedback")
+              .with(user(customer.getEmail()))
+              .with(csrf())
+              .param("message", sensitive));
+      long id =
+          sql.queryForObject("select id from feedback where message=?", Long.class, sensitive);
+      var moderation = new com.example.sweetbakery.report.Reports(entityManager);
+      assertThat(moderation.analyze("local-test", base, id)).isEqualTo("contract-ok");
+      assertThat(body.get())
+          .contains("ReviewSignals", "links=1", "digits=10")
+          .doesNotContain("example.invalid", "@test.vn", "0987654321");
+      assertThat(sql.queryForObject("select approved from feedback where id=?", Boolean.class, id))
+          .isFalse();
     } finally {
       server.stop(0);
     }
@@ -334,6 +351,295 @@ class FlowTest extends IsolatedDatabase {
       assertThat(cakes.findById(cake.getId()).orElseThrow().isConHang()).isFalse();
     } finally {
       java.nio.file.Files.deleteIfExists(file);
+    }
+  }
+
+  @Autowired com.example.sweetbakery.scheduler.Warnings warnings;
+  @Autowired org.springframework.scheduling.config.ScheduledTaskHolder tasks;
+
+  @Test
+  void boundariesAndScheduler() {
+    long p = cakes.findAll().get(5).getId();
+    assertThatThrownBy(
+            () ->
+                stock.receive(
+                    p, partner, "FUTURE", today.plusDays(1), today.plusDays(2), 1, 0, "test"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(
+            () -> stock.receive(p, partner, "INVALID", today, today.minusDays(1), 1, 0, "test"))
+        .isInstanceOf(IllegalArgumentException.class);
+    var l = new Lot();
+    l.made = today;
+    l.qty = 1;
+    l.expiry = today.plusDays(10);
+    assertThat(warnings.warning(l)).isEqualTo("Còn ít");
+    l.expiry = today;
+    assertThat(l.available()).isEqualTo(1);
+    assertThat(warnings.warning(l)).isEqualTo("Sắp hết hạn");
+    l.expiry = today.minusDays(1);
+    assertThat(warnings.warning(l)).isEqualTo("Hết hạn");
+    stock.receive(p, partner, "ALERT", today, today, 1, 100, "test");
+    assertThat(tasks.getScheduledTasks())
+        .anyMatch(task -> task.toString().contains("Warnings.check"));
+    warnings.check();
+    assertThat(qty("ALERT")).isOne();
+  }
+
+  @Test
+  void cancelOwnOnceAndExpireAfterPurchase() throws Exception {
+    long p = cakes.findAll().get(6).getId();
+    stock.receive(p, partner, "CANCEL", today.minusDays(2), today, 2, 5, "test");
+    var order = stock.checkout(customer.getId(), Map.of(p, 2), "Đường Hoa");
+    String path = "/tai-khoan/don-hang/" + order.getId() + "/huy";
+    mvc.perform(post(path).with(user(create(false).getEmail())).with(csrf()))
+        .andExpect(status().isForbidden());
+    assertThat(qty("CANCEL")).isZero();
+    mvc.perform(post(path).with(user(customer.getEmail())).with(csrf()))
+        .andExpect(redirectedUrl("/tai-khoan/don-hang"));
+    mvc.perform(post(path).with(user(customer.getEmail())).with(csrf()))
+        .andExpect(status().isBadRequest());
+    assertThat(qty("CANCEL")).isEqualTo(2);
+    var expired = stock.checkout(customer.getId(), Map.of(p, 2), "Đường Hoa");
+    sql.update("update lot set expiry=? where code='CANCEL'", today.minusDays(1));
+    assertThatThrownBy(() -> stock.status(expired.getId(), "Đã xác nhận", "test"))
+        .isInstanceOf(IllegalArgumentException.class);
+    stock.status(expired.getId(), "Đã hủy", "test");
+    assertThat(qty("CANCEL")).isZero();
+    assertThat(
+            sql.queryForObject(
+                "select count(*) from voucher where purchase_id=? and reason='Tiêu hủy'",
+                Integer.class,
+                expired.getId()))
+        .isOne();
+  }
+
+  @Test
+  void roleRevokesSessionAndCartIsPrivate() throws Exception {
+    var session = new org.springframework.mock.web.MockHttpSession();
+    var a = user(admin.getEmail()).roles("ADMIN");
+    var u = user(customer.getEmail());
+    long p = cakes.findAll().get(7).getId();
+    stock.receive(p, partner, "PRIVATE", today, today, 3, 50, "test");
+    mvc.perform(post("/gio-hang/them/" + p).with(u).with(csrf()).session(session))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/gio-hang").with(user(create(false).getEmail())))
+        .andExpect(model().attribute("items", org.hamcrest.Matchers.empty()));
+    mvc.perform(get("/gio-hang").with(u))
+        .andExpect(model().attribute("items", org.hamcrest.Matchers.hasSize(1)));
+    mvc.perform(
+            post("/admin/account")
+                .with(a)
+                .with(csrf())
+                .param("id", "" + customer.getId())
+                .param("action", "role"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/tai-khoan").session(session).with(u)).andExpect(redirectedUrl("/dang-nhap"));
+    assertThat(session.isInvalid()).isTrue();
+    mvc.perform(
+            post("/admin/account")
+                .with(a)
+                .with(csrf())
+                .param("id", "" + admin.getId())
+                .param("action", "role"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void profileAndModeration() throws Exception {
+    var u = user(customer.getEmail());
+    var a = user(admin.getEmail()).roles("ADMIN");
+    mvc.perform(
+            post("/tai-khoan")
+                .with(u)
+                .with(csrf())
+                .param("phone", "0987654321")
+                .param("name", "Ngọc")
+                .param("birthday", "2000-06-03"))
+        .andExpect(status().isOk());
+    assertThat(users.findById(customer.getId()).orElseThrow().birthday)
+        .isEqualTo(LocalDate.of(2000, 6, 3));
+    String text = UUID.randomUUID().toString();
+    mvc.perform(
+            post("/tai-khoan/feedback")
+                .with(u)
+                .with(csrf())
+                .param("message", text)
+                .param("product", "" + cake()))
+        .andExpect(redirectedUrl("/tai-khoan"));
+    long id = sql.queryForObject("select id from feedback where message=?", Long.class, text);
+    mvc.perform(get("/san-pham/" + cake()))
+        .andExpect(
+            content()
+                .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(text))));
+    mvc.perform(
+            post("/admin/feedback")
+                .with(a)
+                .with(csrf())
+                .param("id", "" + id)
+                .param("action", "approve"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/san-pham/" + cake()))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString(text)));
+    mvc.perform(
+            post("/admin/feedback")
+                .with(a)
+                .with(csrf())
+                .param("id", "" + id)
+                .param("action", "remove"))
+        .andExpect(status().is3xxRedirection());
+    assertThat(sql.queryForObject("select count(*) from feedback where id=?", Integer.class, id))
+        .isZero();
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void reportsAcrossNewYear() throws Exception {
+    long p = cakes.findAll().get(8).getId();
+    stock.receive(p, partner, "PERIOD", today, today, 5, 20, "test");
+    for (String time :
+        List.of(
+            "2023-12-31T23:59:59",
+            "2024-01-01T00:00:00",
+            "2024-01-02T09:30:00",
+            "2024-01-03T00:00:00")) {
+      var d = stock.checkout(customer.getId(), Map.of(p, 1), "Đường Hoa");
+      d.setTrangThai("Hoàn thành");
+      d.completed = LocalDateTime.parse(time);
+    }
+    stock.checkout(customer.getId(), Map.of(p, 1), "Đường Hoa");
+    var price = cakes.findById(p).orElseThrow().getGia();
+    for (String period : List.of("day", "week", "month", "year")) {
+      var model =
+          mvc.perform(
+                  get("/admin/report")
+                      .with(user(admin.getEmail()).roles("ADMIN"))
+                      .param("from", "2023-12-31")
+                      .param("to", "2024-01-02")
+                      .param("period", period))
+              .andExpect(status().isOk())
+              .andExpect(
+                  model().attribute("total", price.multiply(java.math.BigDecimal.valueOf(3))))
+              .andReturn()
+              .getModelAndView()
+              .getModel();
+      var values = new ArrayList<>((Collection<?>) model.get("values"));
+      assertThat(values)
+          .isEqualTo(
+              period.equals("day")
+                  ? List.of(price, price, price)
+                  : List.of(price, price.add(price)));
+    }
+    mvc.perform(
+            get("/admin/report")
+                .with(user(admin.getEmail()).roles("ADMIN"))
+                .param("from", "2024-01-02")
+                .param("to", "2024-01-01"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void supplierCrud() throws Exception {
+    var a = user(admin.getEmail()).roles("ADMIN");
+    String path = "/admin/partner";
+    mvc.perform(post(path).with(a).with(csrf()).param("name", "NCC A"))
+        .andExpect(redirectedUrl("/admin"));
+    long id = sql.queryForObject("select id from partner where name='NCC A'", Long.class);
+    mvc.perform(post(path).with(a).with(csrf()).param("id", "" + id).param("name", "NCC B"))
+        .andExpect(redirectedUrl("/admin"));
+    assertThat(sql.queryForObject("select name from partner where id=?", String.class, id))
+        .isEqualTo("NCC B");
+    mvc.perform(
+            post(path)
+                .with(a)
+                .with(csrf())
+                .param("id", "" + id)
+                .param("name", "NCC B")
+                .param("remove", "true"))
+        .andExpect(redirectedUrl("/admin"));
+    assertThat(sql.queryForObject("select count(*) from partner where id=?", Integer.class, id))
+        .isZero();
+  }
+
+  @Autowired org.springframework.mail.javamail.JavaMailSenderImpl sender;
+
+  @Test
+  void smtpResetAndOrder() throws Exception {
+    try (var smtp = new java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1"))) {
+      smtp.setSoTimeout(8000);
+      int old = sender.getPort();
+      sender.setPort(smtp.getLocalPort());
+      try (var executor = Executors.newSingleThreadExecutor()) {
+        var reset = executor.submit(() -> capture(smtp));
+        mvc.perform(post("/quen-mat-khau").with(csrf()).param("email", customer.getEmail()))
+            .andExpect(status().isOk());
+        var message = reset.get(10, TimeUnit.SECONDS);
+        assertThat(message.getAllRecipients()[0].toString()).isEqualTo(customer.getEmail());
+        String token = message.getContent().toString().trim().split(": ")[1];
+        mvc.perform(
+                post("/reset")
+                    .with(csrf())
+                    .param("email", customer.getEmail())
+                    .param("token", token)
+                    .param("password", "AfterReset123"))
+            .andExpect(redirectedUrl("/dang-nhap"));
+        assertThat(
+                encoder.matches(
+                    "AfterReset123", users.findById(customer.getId()).orElseThrow().getMatKhau()))
+            .isTrue();
+        var confirmation = executor.submit(() -> capture(smtp));
+        long p = cakes.findAll().get(9).getId();
+        stock.receive(p, partner, "SMTP", today, today, 2, 12, "test");
+        var session = new org.springframework.mock.web.MockHttpSession();
+        var u = user(customer.getEmail());
+        mvc.perform(post("/gio-hang/them/" + p).session(session).with(u).with(csrf()));
+        mvc.perform(
+                post("/thanh-toan")
+                    .session(session)
+                    .with(u)
+                    .with(csrf())
+                    .param("diaChi", "123 Đường Hoa"))
+            .andExpect(redirectedUrl("/don-hang-thanh-cong"));
+        var invoice = confirmation.get(10, TimeUnit.SECONDS);
+        assertThat(invoice.getContent().toString())
+            .contains(
+                "Đơn #" + session.getAttribute("donHangVuaDat"),
+                cakes.findById(p).orElseThrow().getTen());
+      } finally {
+        sender.setPort(old);
+      }
+    }
+  }
+
+  private jakarta.mail.internet.MimeMessage capture(java.net.ServerSocket server) throws Exception {
+    try (var socket = server.accept()) {
+      socket.setSoTimeout(5000);
+      var reader =
+          new java.io.BufferedReader(
+              new java.io.InputStreamReader(
+                  socket.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+      var out = new java.io.PrintWriter(socket.getOutputStream(), true);
+      out.print("220 localhost test\r\n");
+      out.flush();
+      StringBuilder message = new StringBuilder();
+      for (String command; (command = reader.readLine()) != null; ) {
+        if (command.equals("DATA")) {
+          out.print("354 Send message\r\n");
+          out.flush();
+          String line;
+          while ((line = reader.readLine()) != null && !line.equals("."))
+            message.append(line).append("\r\n");
+        } else if (command.equals("QUIT")) {
+          out.print("221 Bye\r\n");
+          out.flush();
+          break;
+        }
+        out.print("250 OK\r\n");
+        out.flush();
+      }
+      return new jakarta.mail.internet.MimeMessage(
+          jakarta.mail.Session.getInstance(new Properties()),
+          new java.io.ByteArrayInputStream(
+              message.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
   }
 }

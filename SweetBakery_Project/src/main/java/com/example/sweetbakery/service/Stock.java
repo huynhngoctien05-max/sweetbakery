@@ -138,34 +138,36 @@ public class Stock {
     return order;
   }
 
-  public void cancelOwn(long id,long customer,String actor){
-    var order=lock(DonHang.class,id);
-    if(!order.getKhachHang().getId().equals(customer))
-      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-    if(!order.getTrangThai().equals("Đã tiếp nhận"))
+  public void cancelOwn(long id, long customer, String actor) {
+    var order = lock(DonHang.class, id);
+    if (!order.getKhachHang().getId().equals(customer))
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.FORBIDDEN);
+    if (!order.getTrangThai().equals("Đã tiếp nhận"))
       throw new IllegalArgumentException("Đơn đã được xử lý. Vui lòng liên hệ cửa hàng.");
-    status(id,"Đã hủy",actor);
+    status(id, "Đã hủy", actor);
   }
 
-  public void status(long id,String next,String actor){
-    var d=lock(DonHang.class,id);
-    if(!d.transitions().contains(next))throw new IllegalArgumentException("Không thể chuyển trạng thái");
-    if(next.equals("Đã hủy")){
-      Voucher returned=null,waste=null;
-      for(var line:d.lines){
-        var l=lock(Lot.class,line.lot.id);
-        db.refresh(l,PESSIMISTIC_WRITE);
-        if(returned==null)returned=voucher("Hoàn",actor,d);
-        move(l,line.qty,returned);
-        if(d.getTrangThai().equals("Đang giao")||l.expiry.isBefore(LocalDate.now())){
-          if(waste==null)waste=voucher("Tiêu hủy",actor,d);
-          move(l,-line.qty,waste);
+  public void status(long id, String next, String actor) {
+    var d = lock(DonHang.class, id);
+    if (!d.transitions().contains(next))
+      throw new IllegalArgumentException("Không thể chuyển trạng thái");
+    if (next.equals("Đã hủy")) {
+      Voucher returned = null, waste = null;
+      for (var line : d.lines) {
+        var l = lock(Lot.class, line.lot.id);
+        db.refresh(l, PESSIMISTIC_WRITE);
+        if (returned == null) returned = voucher("Hoàn", actor, d);
+        move(l, line.qty, returned);
+        if (d.getTrangThai().equals("Đang giao") || l.expiry.isBefore(LocalDate.now())) {
+          if (waste == null) waste = voucher("Tiêu hủy", actor, d);
+          move(l, -line.qty, waste);
         }
       }
-    }else{
-      if(d.lines.stream().anyMatch(i->i.lot.expiry.isBefore(LocalDate.now())))
+    } else {
+      if (d.lines.stream().anyMatch(i -> i.lot.expiry.isBefore(LocalDate.now())))
         throw new IllegalArgumentException("Đơn chứa lô hết hạn");
-      if(next.equals("Hoàn thành"))d.completed=LocalDateTime.now();
+      if (next.equals("Hoàn thành")) d.completed = LocalDateTime.now();
     }
     d.setTrangThai(next);
   }
